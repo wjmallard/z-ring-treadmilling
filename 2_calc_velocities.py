@@ -1,0 +1,128 @@
+#!/usr/bin/env python
+
+import sys
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from numpy.polynomial.polynomial import polyfit
+
+try:
+    xml_file = sys.argv[1]
+except:
+    script = sys.argv[0].split('/')[-1]
+    print(f'Usage: {script} TrackMate.xml')
+    #sys.exit(1)
+
+xml_file = '/Volumes/Delphium/Arq/Microscopy/2022 - Treadmilling/2022.02.04 bWM99 CH 15uM IPTG TIRF/bWM99 CH 15uM IPTG TIRF 005 crop for TrackMate 002.xml'
+
+#
+# Load track data.
+#
+assert xml_file.endswith('.xml')
+basename = xml_file[:-len('.xml')]
+
+spots = pd.read_table(basename + '.TrackSpots.tsv')
+tracks = pd.read_table(basename + '.TrackMetadata.tsv', index_col='TRACK_ID')
+
+#
+# Functions.
+#
+def get_rel_traj(spots, track_id):
+    '''
+    Extract a trajectory relative to its starting point.
+    '''
+    xy = spots.loc[spots.Track_ID == track_id, ['Position_X', 'Position_Y']]
+    xy = xy.values
+    xy -= xy[0]
+    return xy
+
+def calc_MSD(X, tau):
+    '''
+    Calculate the Mean Squared Displacement along a 2D curve X for a given tau.
+
+    *X* must be an Nx2 matrix, with N > 2 points.
+    *tau* must be between 1 and N-1.
+    '''
+    assert X.shape[0] > 2
+    assert X.shape[1] == 2
+    assert 0 < tau < len(X), 'invalid tau'
+
+    deltas = X[tau:] - X[:-tau]
+    dists = np.linalg.norm(deltas, axis=1)
+    return np.mean(dists**2)
+
+def calc_MSD_vs_Tau(X):
+    '''
+    Given a single trajectory:
+     - find an appropriate range of taus
+     - calculate the MSD for each tau
+    '''
+    assert X.shape[0] > 2
+    assert X.shape[1] == 2
+
+    global min_fit_length
+    tau_max = len(X) - min_fit_length + 1
+
+    Taus = np.arange(1, tau_max)
+    MSDs = np.array([calc_MSD(X, tau) for tau in Taus])
+
+    return Taus, MSDs
+
+# Global constants.
+min_fit_length = 4
+
+# Load a trajectory.
+track_id = 258
+xy = get_rel_traj(spots, track_id)
+
+# Prepare figure.
+plt.close('all')
+fig = plt.figure(figsize=(16, 4))
+axes = fig.subplots(nrows=1, ncols=3)
+
+# Plot trajectory.
+ax = axes[0]
+ax.plot(*xy.T)
+for n, pos in enumerate(xy):
+    ax.text(*pos, str(n))
+ax.set_xlabel('X')
+ax.set_ylabel('Y')
+ax.set_title(f'Trajectory {track_id}')
+
+# Calculate MSD vs Tau.
+Taus, MSDs = calc_MSD_vs_Tau(xy)
+
+# Fit line to log(MSD) vs log(Tau).
+b, m = polyfit(np.log(Taus), np.log(MSDs), deg=1)
+
+# Plot linear fit.
+fit_max = np.log(max(Taus.max(), MSDs.max()))
+x = np.linspace(0, fit_max, 100)
+y = m * x + b
+
+ax = axes[1]
+ax.plot(np.log(Taus), np.log(MSDs))
+ax.plot(x, y)
+ax.set_xlabel('log(Tau)')
+ax.set_ylabel('log(MSD)')
+ax.set_title(f'{m:.06f} x + {b:.06f}')
+
+# Fit a quadratic to MSD vs Tau.
+coeffs = polyfit(Taus, MSDs, deg=2)
+
+# Plot quadratic fit.
+fit_max = max(Taus.max(), MSDs.max())
+x = np.linspace(0, fit_max, 100)
+y = coeffs[0] + coeffs[1] * x + coeffs[2] * x**2
+
+ax = axes[2]
+ax.plot(Taus, MSDs)
+ax.plot(x, y)
+ax.set_xlabel('Tau')
+ax.set_ylabel('MSD')
+ax.set_title(f'{coeffs[2]:.06f} x**2 + {coeffs[1]:.06f} x + {coeffs[0]:.06f}')
+
+fig.tight_layout()
+
+plt.savefig(f'Track_{track_id}.png')

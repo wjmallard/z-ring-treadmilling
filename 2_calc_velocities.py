@@ -13,8 +13,7 @@ except:
     script = sys.argv[0].split('/')[-1]
     print(f'Usage: {script} TrackMate.xml')
     #sys.exit(1)
-
-xml_file = '/Volumes/Delphium/Arq/Microscopy/2022 - Treadmilling/2022.02.04 bWM99 CH 15uM IPTG TIRF/bWM99 CH 15uM IPTG TIRF 005 crop for TrackMate 002.xml'
+    xml_file = '/Volumes/Delphium/Arq/Microscopy/2022 - Treadmilling/2022.02.04 bWM99 CH 15uM IPTG TIRF/test - bWM99 CH 15uM IPTG TIRF 002/NoSubpixel/bWM99 CH 15uM IPTG TIRF 002 NoSubpixel.xml'
 
 #
 # Load track data.
@@ -61,6 +60,8 @@ def calc_MSD_vs_Tau(X):
     assert X.shape[0] > 2
     assert X.shape[1] == 2
 
+    #global min_fit_length
+    #tau_max = len(X) - min_fit_length
     global tau_max
 
     Taus = np.arange(1, tau_max + 1)
@@ -69,72 +70,81 @@ def calc_MSD_vs_Tau(X):
     return Taus, MSDs
 
 # Global constants.
+min_num_spots = 10
+min_displacement = .05
 min_fit_length = 4
 tau_max = 6
 
-# Load a trajectory.
-track_id = 258
-xy = get_rel_traj(spots, track_id)
+for track_id in tracks.index:
+    if tracks.loc[track_id].NUMBER_SPOTS < min_num_spots: continue
+    if tracks.loc[track_id].TRACK_DISPLACEMENT < min_displacement: continue
 
-# Prepare figure.
-plt.close('all')
-fig = plt.figure(figsize=(16, 4))
-axes = fig.subplots(nrows=1, ncols=3)
+    print(f'Processing track {track_id}')
 
-# Plot trajectory.
-ax = axes[0]
-ax.plot(*xy.T)
-for n, pos in enumerate(xy):
-    ax.text(*pos, str(n))
-ax.set_xlabel('X')
-ax.set_ylabel('Y')
-ax.set_title(f'Trajectory {track_id}')
+    # Load a trajectory.
+    xy = get_rel_traj(spots, track_id)
 
-# Calculate MSD vs Tau.
-Taus, MSDs = calc_MSD_vs_Tau(xy)
+    # Prepare figure.
+    plt.close('all')
+    fig = plt.figure(figsize=(16, 4))
+    axes = fig.subplots(nrows=1, ncols=3)
 
-# Fit line to log(MSD) vs log(Tau).
-b, m = polyfit(np.log(Taus), np.log(MSDs), deg=1)
+    # Plot trajectory.
+    ax = axes[0]
+    ax.plot(*xy.T)
+    for n, pos in enumerate(xy):
+        ax.text(*pos, str(n))
+    ax.set_xlabel('X')
+    ax.set_ylabel('Y')
+    ax.set_title(f'Trajectory {track_id}')
 
-# Plot linear fit.
-fit_max = np.log(max(Taus.max(), MSDs.max()))
-x = np.linspace(0, fit_max, 100)
-y = m * x + b
+    # Calculate MSD vs Tau.
+    Taus, MSDs = calc_MSD_vs_Tau(xy)
 
-ax = axes[1]
-ax.plot(np.log(Taus), np.log(MSDs))
-ax.plot(x, y)
-ax.set_xlabel('log(Tau)')
-ax.set_ylabel('log(MSD)')
-ax.set_title(f'{m:.06f} x + {b:.06f}')
+    # Fit line to log(MSD) vs log(Tau).
+    b, m = polyfit(np.log(Taus), np.log(MSDs), deg=1)
 
-# Fit a quadratic to MSD vs Tau.
-coeffs = polyfit(Taus, MSDs, deg=2)
+    # Plot linear fit.
+    fit_max = np.log(max(Taus.max(), MSDs.max()))
+    x = np.linspace(0, fit_max, 100)
+    y = m * x + b
 
-# Calculate velocity in nm/s.
-velocity = np.sqrt(coeffs[2]) * 1000
+    ax = axes[1]
+    ax.plot(np.log(Taus), np.log(MSDs))
+    ax.plot(x, y)
+    ax.set_xlabel('log(Tau)')
+    ax.set_ylabel('log(MSD)')
+    ax.set_title(f'{m:.06f} x + {b:.06f}')
 
-# Plot quadratic fit.
-Taus = np.array([0, *Taus])
-MSDs = np.array([0, *MSDs])
+    # Fit a quadratic to MSD vs Tau.
+    coeffs = polyfit(Taus, MSDs, deg=2)
 
-fit_max = max(Taus.max(), MSDs.max())
-x = np.linspace(0, fit_max, 100)
-y = coeffs[0] + coeffs[1] * x + coeffs[2] * x**2
+    if coeffs[2] < 0: continue
 
-ax = axes[2]
-ax.plot(Taus, MSDs)
-ax.plot(x, y)
-ax.set_xlabel('Tau')
-ax.set_ylabel('MSD')
-ax.set_title(f'{coeffs[2]:.06f} x**2 + {coeffs[1]:.06f} x + {coeffs[0]:.06f}')
+    # Calculate velocity in nm/s.
+    velocity = np.sqrt(coeffs[2]) * 1000
 
-msg = f'{velocity:.01f} nm/s'
-ax.text(.99, .01, msg,
-        horizontalalignment='right',
-        verticalalignment='bottom',
-        transform=ax.transAxes)
+    # Plot quadratic fit.
+    Taus = np.array([0, *Taus])
+    MSDs = np.array([0, *MSDs])
 
-fig.tight_layout()
+    fit_max = max(Taus.max(), MSDs.max())
+    x = np.linspace(0, fit_max, 100)
+    y = coeffs[0] + coeffs[1] * x + coeffs[2] * x**2
 
-plt.savefig(f'Track_{track_id:05d}.png')
+    ax = axes[2]
+    ax.plot(Taus, MSDs)
+    ax.plot(x, y)
+    ax.set_xlabel('Tau')
+    ax.set_ylabel('MSD')
+    ax.set_title(f'{coeffs[2]:.06f} x**2 + {coeffs[1]:.06f} x + {coeffs[0]:.06f}')
+
+    msg = f'{velocity:.01f} nm/s'
+    ax.text(.99, .01, msg,
+            horizontalalignment='right',
+            verticalalignment='bottom',
+            transform=ax.transAxes)
+
+    fig.tight_layout()
+
+    plt.savefig(f'Track_{track_id:05d}.png')

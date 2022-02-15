@@ -61,16 +61,16 @@ def calc_MSD_vs_Tau(X):
     assert X.shape[0] > 2
     assert X.shape[1] == 2
 
-    global min_fit_length
-    tau_max = len(X) - min_fit_length + 1
+    global tau_max
 
-    Taus = np.arange(1, tau_max)
+    Taus = np.arange(1, tau_max + 1)
     MSDs = np.array([calc_MSD(X, tau) for tau in Taus])
 
     return Taus, MSDs
 
 # Global constants.
 min_fit_length = 4
+tau_max = 6
 
 # Load a trajectory.
 track_id = 258
@@ -111,7 +111,13 @@ ax.set_title(f'{m:.06f} x + {b:.06f}')
 # Fit a quadratic to MSD vs Tau.
 coeffs = polyfit(Taus, MSDs, deg=2)
 
+# Calculate velocity in nm/s.
+velocity = np.sqrt(coeffs[2]) * 1000
+
 # Plot quadratic fit.
+Taus = np.array([0, *Taus])
+MSDs = np.array([0, *MSDs])
+
 fit_max = max(Taus.max(), MSDs.max())
 x = np.linspace(0, fit_max, 100)
 y = coeffs[0] + coeffs[1] * x + coeffs[2] * x**2
@@ -123,6 +129,12 @@ ax.set_xlabel('Tau')
 ax.set_ylabel('MSD')
 ax.set_title(f'{coeffs[2]:.06f} x**2 + {coeffs[1]:.06f} x + {coeffs[0]:.06f}')
 
+msg = f'{velocity:.01f} nm/s'
+ax.text(.99, .01, msg,
+        horizontalalignment='right',
+        verticalalignment='bottom',
+        transform=ax.transAxes)
+
 fig.tight_layout()
 
-plt.savefig(f'Track_{track_id}.png')
+plt.savefig(f'Track_{track_id:05d}.png')

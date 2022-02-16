@@ -148,7 +148,8 @@ def save_debug_plots(xy, displacement, m, rsquared, velocity):
     ax.set_xlim(-.4, .4)
     ax.set_ylim(-.4, .4)
 
-    msg = f'{1000*displacement:.0f} nm'
+    msg = f'N = {len(xy)}'
+    msg += f'\n{1000*displacement:.0f} nm'
     ax.text(.99, .01, msg,
             horizontalalignment='right',
             verticalalignment='bottom',
@@ -197,7 +198,8 @@ def save_debug_plots(xy, displacement, m, rsquared, velocity):
 
     fig.tight_layout()
 
-    plt.savefig(f'Track_{track_id:04d}.png')
+    global basename
+    plt.savefig(f'{basename}.Track_{track_id:04d}.png')
 
 # Global constants.
 min_track_length = 10
@@ -205,6 +207,8 @@ min_displacement = .10
 min_slope = 1.2
 min_rsquared = .95
 tau_max = 7
+
+results = []
 
 for track_id in tracks.index:
 
@@ -244,4 +248,16 @@ for track_id in tracks.index:
     # Calculate velocity in nm/s.
     velocity = np.sqrt(coeffs[2]) * 1000
 
+    results.append({
+        'track_id': track_id,
+        'trimmed_track_length': len(xy),
+        'displacement': displacement,
+        'log-log slope': m,
+        'rsquared': rsquared,
+        'velocity': velocity,
+    })
+
     save_debug_plots(xy, displacement, m, rsquared, velocity)
+
+Results = pd.DataFrame(results)
+Results.to_csv(basename + '.Velocities.tsv', sep='\t', index=None)

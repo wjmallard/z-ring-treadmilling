@@ -5,6 +5,7 @@ import pandas as pd
 import numpy as np
 import matplotlib.pyplot as plt
 
+from scipy.stats import linregress
 from numpy.polynomial.polynomial import polyfit
 
 try:
@@ -124,12 +125,14 @@ def trim_non_monotone_points(XY):
     return XY[a:b+1]
 
 # Global constants.
-min_num_spots = 10
-min_displacement = .05
-tau_max = 5
+min_track_length = 10
+min_displacement = .10
+min_slope = 1.2
+min_rsquared = .95
+tau_max = 7
 
 for track_id in tracks.index:
-    if tracks.loc[track_id].NUMBER_SPOTS < min_num_spots: continue
+    if tracks.loc[track_id].NUMBER_SPOTS < min_track_length: continue
     if tracks.loc[track_id].TRACK_DISPLACEMENT < min_displacement: continue
 
     print(f'Processing track {track_id}')
@@ -137,6 +140,11 @@ for track_id in tracks.index:
     # Load a trajectory.
     xy = get_rel_traj(spots, track_id)
     xy = trim_non_monotone_points(xy)
+
+    if len(xy) < min_track_length: continue
+
+    displacement = np.linalg.norm(xy[-1])
+    if displacement < min_displacement: continue
 
     # Prepare figure.
     plt.close('all')
@@ -152,13 +160,24 @@ for track_id in tracks.index:
     ax.set_ylabel('Y')
     ax.set_title(f'Trajectory {track_id}')
 
-    if len(xy) < min_num_spots: continue
+    ax.set_xlim(-.4, .4)
+    ax.set_ylim(-.4, .4)
+
+    msg = f'{1000*displacement:.0f} nm'
+    ax.text(.99, .01, msg,
+            horizontalalignment='right',
+            verticalalignment='bottom',
+            transform=ax.transAxes)
 
     # Calculate MSD vs Tau.
     Taus, MSDs = calc_MSD_vs_Tau(xy)
 
     # Fit line to log(MSD) vs log(Tau).
-    b, m = polyfit(np.log(Taus), np.log(MSDs), deg=1)
+    m, b, rvalue, *args = linregress(np.log(Taus), np.log(MSDs))
+    rsquared = rvalue ** 2
+
+    if m < min_slope: continue
+    if rsquared < min_rsquared: continue
 
     # Plot linear fit.
     fit_max = np.log(max(Taus.max(), MSDs.max()))
@@ -171,6 +190,15 @@ for track_id in tracks.index:
     ax.set_xlabel('log(Tau)')
     ax.set_ylabel('log(MSD)')
     ax.set_title(f'{m:.06f} x + {b:.06f}')
+
+    ax.set_ylim(-7, -2)
+
+    msg = f'm = {m:.04f}'
+    msg += f'\nr2 = {rsquared:.04f}'
+    ax.text(.99, .01, msg,
+            horizontalalignment='right',
+            verticalalignment='bottom',
+            transform=ax.transAxes)
 
     # Fit a quadratic to MSD vs Tau.
     coeffs = polyfit(Taus, MSDs, deg=2)
@@ -191,6 +219,8 @@ for track_id in tracks.index:
     ax.set_xlabel('Tau')
     ax.set_ylabel('MSD')
     ax.set_title(f'{coeffs[2]:.06f} x**2 + {coeffs[1]:.06f} x + {coeffs[0]:.06f}')
+
+    ax.set_ylim(0, None)
 
     msg = f'{velocity:.01f} nm/s'
     ax.text(.99, .01, msg,

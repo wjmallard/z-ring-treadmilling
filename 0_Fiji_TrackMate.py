@@ -213,8 +213,6 @@ def run_TrackMate(filename):
     writer.appendSettings(trackmate.getSettings())
     writer.writeToFile()
 
-    logger.log('\Clear')
-
 #
 # Main()
 #

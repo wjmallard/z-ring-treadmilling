@@ -1,4 +1,5 @@
 from ij import IJ
+from ij.io import DirectoryChooser
 
 import java.io.File as File
 
@@ -17,7 +18,10 @@ from fiji.plugin.trackmate.detection import LogDetectorFactory
 from fiji.plugin.trackmate.tracking.kalman import KalmanTrackerFactory
 from fiji.plugin.trackmate.features import FeatureFilter
 
-filename = '/Volumes/Delphium/Arq/Microscopy/2022 - Treadmilling/2022.02.04 bWM99 CH 15uM IPTG TIRF/bWM99 CH 15uM IPTG TIRF 001.nd2'
+import os
+from glob import glob
+
+INPUT_PATTERN = '*/*TIRF*.nd2'
 
 SpotFilters = {
     'QUALITY': 30,
@@ -27,6 +31,23 @@ TrackFilters = {
     'NUMBER_SPOTS': 10,
     'MAX_DISTANCE_TRAVELLED': .1,
 }
+
+def select_stacks():
+    '''
+    Prompt user for a directory to process.
+    '''
+    basedir = DirectoryChooser(None).getDirectory()
+    if basedir is None:
+        print 'No directory selected. Aborting.'
+        return []
+
+    pattern = os.path.join(basedir, INPUT_PATTERN)
+    targets = glob(pattern)
+
+    print 'Found %s images matching:' % len(targets)
+    print ' - %s' % pattern
+
+    return targets
 
 def open_bioformats(filename, channel=0, frame=-1, series=0):
     '''
@@ -124,6 +145,8 @@ def run_TrackMate(filename):
     model.setLogger(Logger.IJ_LOGGER)
 
     logger = model.getLogger()
+    logger.log('\Clear')
+
     settings = Settings(im)
     settings.addAllAnalyzers()
 
@@ -195,4 +218,7 @@ def run_TrackMate(filename):
 #
 # Main()
 #
-run_TrackMate(filename)
+stacks = select_stacks()
+
+for n, src in enumerate(stacks):
+    run_TrackMate(src)

@@ -129,28 +129,7 @@ def trim_non_monotone_points(XY):
     a, b = find_longest_monotone_subsequence_2D(X, Y)
     return XY[a:b+1]
 
-# Global constants.
-min_track_length = 10
-min_displacement = .10
-min_slope = 1.2
-min_rsquared = .95
-tau_max = 7
-
-for track_id in tracks.index:
-    if tracks.loc[track_id].NUMBER_SPOTS < min_track_length: continue
-    if tracks.loc[track_id].TRACK_DISPLACEMENT < min_displacement: continue
-
-    print(f'Processing track {track_id}')
-
-    # Load a trajectory.
-    xy = get_rel_traj(spots, track_id)
-    xy = trim_leading_zeros(xy)
-    xy = trim_non_monotone_points(xy)
-
-    if len(xy) < min_track_length: continue
-
-    displacement = np.linalg.norm(xy[-1])
-    if displacement < min_displacement: continue
+def save_debug_plots(xy, displacement, m, rsquared, velocity):
 
     # Prepare figure.
     plt.close('all')
@@ -175,16 +154,6 @@ for track_id in tracks.index:
             verticalalignment='bottom',
             transform=ax.transAxes)
 
-    # Calculate MSD vs Tau.
-    Taus, MSDs = calc_MSD_vs_Tau(xy)
-
-    # Fit line to log(MSD) vs log(Tau).
-    m, b, rvalue, *args = linregress(np.log(Taus), np.log(MSDs))
-    rsquared = rvalue ** 2
-
-    if m < min_slope: continue
-    if rsquared < min_rsquared: continue
-
     # Plot linear fit.
     fit_max = np.log(max(Taus.max(), MSDs.max()))
     x = np.linspace(0, fit_max, 100)
@@ -205,14 +174,6 @@ for track_id in tracks.index:
             horizontalalignment='right',
             verticalalignment='bottom',
             transform=ax.transAxes)
-
-    # Fit a quadratic to MSD vs Tau.
-    coeffs = polyfit(Taus, MSDs, deg=2)
-
-    if coeffs[2] < 0: continue
-
-    # Calculate velocity in nm/s.
-    velocity = np.sqrt(coeffs[2]) * 1000
 
     # Plot quadratic fit.
     fit_max = max(Taus.max(), MSDs.max())
@@ -237,3 +198,46 @@ for track_id in tracks.index:
     fig.tight_layout()
 
     plt.savefig(f'Track_{track_id:04d}.png')
+
+# Global constants.
+min_track_length = 10
+min_displacement = .10
+min_slope = 1.2
+min_rsquared = .95
+tau_max = 7
+
+for track_id in tracks.index:
+    if tracks.loc[track_id].NUMBER_SPOTS < min_track_length: continue
+    if tracks.loc[track_id].TRACK_DISPLACEMENT < min_displacement: continue
+
+    print(f'Processing track {track_id}')
+
+    # Load a trajectory.
+    xy = get_rel_traj(spots, track_id)
+    xy = trim_leading_zeros(xy)
+    xy = trim_non_monotone_points(xy)
+
+    if len(xy) < min_track_length: continue
+
+    displacement = np.linalg.norm(xy[-1])
+    if displacement < min_displacement: continue
+
+    # Calculate MSD vs Tau.
+    Taus, MSDs = calc_MSD_vs_Tau(xy)
+
+    # Fit line to log(MSD) vs log(Tau).
+    m, b, rvalue, *args = linregress(np.log(Taus), np.log(MSDs))
+    rsquared = rvalue ** 2
+
+    if m < min_slope: continue
+    if rsquared < min_rsquared: continue
+
+    # Fit a quadratic to MSD vs Tau.
+    coeffs = polyfit(Taus, MSDs, deg=2)
+
+    if coeffs[2] < 0: continue
+
+    # Calculate velocity in nm/s.
+    velocity = np.sqrt(coeffs[2]) * 1000
+
+    save_debug_plots(xy, displacement, m, rsquared, velocity)

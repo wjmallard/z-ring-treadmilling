@@ -29,7 +29,7 @@ SpotFilters = {
 
 TrackFilters = {
     'NUMBER_SPOTS': 10,
-    'MAX_DISTANCE_TRAVELLED': .1,
+    'MAX_DISTANCE_TRAVELED': .1,
 }
 
 def select_stacks():

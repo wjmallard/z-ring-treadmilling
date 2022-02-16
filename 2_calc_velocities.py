@@ -67,6 +67,62 @@ def calc_MSD_vs_Tau(X):
 
     return Taus, MSDs
 
+def get_sign(a, b):
+    if a < b: return 1
+    if a == b: return 0
+    if a > b: return -1
+
+def find_longest_monotone_subsequence_2D(X, Y):
+
+    seqs = []
+
+    for i in range(len(X) - 1):
+        sXa = get_sign(X[i], X[i+1])
+        sYa = get_sign(Y[i], Y[i+1])
+
+        final_char_offset = 1
+
+        for j in range(i, len(X) - 1):
+
+            sXb = get_sign(X[j], X[j+1])
+            sYb = get_sign(Y[j], Y[j+1])
+
+            if sXb == 0 and sYb == 0:
+                # Keep scanning.
+                continue
+
+            if sXb != 0:
+                if sXa == 0:
+                    # Overwrite original sign.
+                    sXa = sXb
+                elif sXa != sXb:
+                    # Sign change. Terminate the current sequence.
+                    final_char_offset = 0
+                    break
+
+            if sYb != 0:
+                if sYa == 0:
+                    # Overwrite original sign.
+                    sYa = sYb
+                elif sYa != sYb:
+                    # Sign change. Terminate the current sequence.
+                    final_char_offset = 0
+                    break
+
+        seqs.append((i, j + final_char_offset))
+
+    seqs.sort(key=lambda x: x[1] - x[0], reverse=True)
+
+    return seqs[0]
+
+def trim_non_monotone_points(XY):
+    assert XY.shape[0] > 2
+    assert XY.shape[1] == 2
+
+    X, Y = XY.T
+    a, b = find_longest_monotone_subsequence_2D(X, Y)
+    return XY[a:b+1]
+
 # Global constants.
 min_num_spots = 10
 min_displacement = .05
@@ -80,6 +136,7 @@ for track_id in tracks.index:
 
     # Load a trajectory.
     xy = get_rel_traj(spots, track_id)
+    xy = trim_non_monotone_points(xy)
 
     # Prepare figure.
     plt.close('all')
@@ -94,6 +151,8 @@ for track_id in tracks.index:
     ax.set_xlabel('X')
     ax.set_ylabel('Y')
     ax.set_title(f'Trajectory {track_id}')
+
+    if len(xy) < min_num_spots: continue
 
     # Calculate MSD vs Tau.
     Taus, MSDs = calc_MSD_vs_Tau(xy)

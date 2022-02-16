@@ -60,8 +60,6 @@ def calc_MSD_vs_Tau(X):
     assert X.shape[0] > 2
     assert X.shape[1] == 2
 
-    #global min_fit_length
-    #tau_max = len(X) - min_fit_length
     global tau_max
 
     Taus = np.arange(1, tau_max + 1)
@@ -72,8 +70,7 @@ def calc_MSD_vs_Tau(X):
 # Global constants.
 min_num_spots = 10
 min_displacement = .05
-min_fit_length = 4
-tau_max = 6
+tau_max = 5
 
 for track_id in tracks.index:
     if tracks.loc[track_id].NUMBER_SPOTS < min_num_spots: continue
@@ -125,11 +122,8 @@ for track_id in tracks.index:
     velocity = np.sqrt(coeffs[2]) * 1000
 
     # Plot quadratic fit.
-    Taus = np.array([0, *Taus])
-    MSDs = np.array([0, *MSDs])
-
     fit_max = max(Taus.max(), MSDs.max())
-    x = np.linspace(0, fit_max, 100)
+    x = np.linspace(1, fit_max, 100)
     y = coeffs[0] + coeffs[1] * x + coeffs[2] * x**2
 
     ax = axes[2]
@@ -147,4 +141,4 @@ for track_id in tracks.index:
 
     fig.tight_layout()
 
-    plt.savefig(f'Track_{track_id:05d}.png')
+    plt.savefig(f'Track_{track_id:04d}.png')

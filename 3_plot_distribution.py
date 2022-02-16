@@ -21,6 +21,8 @@ stats = None
 
 for xml_file in xml_files:
 
+    print(xml_file)
+
     assert xml_file.endswith('.xml')
     basename = xml_file[:-len('.xml')]
 
@@ -31,7 +33,20 @@ for xml_file in xml_files:
     else:
         stats = stats.append(df)
 
-plt.hist(stats.velocity)
+plt.hist(stats.velocity, range=(0, 60), bins=30)
 plt.xlabel('Velocity [nm/s]')
 plt.ylabel('Count')
+
+condition = xml_file.split('/')[-1].rsplit(' 0', 1)[0]
+plt.title(condition)
+
+plt.xlim(0, 60)
+
+ax = plt.gca()
+msg = f'N = {len(stats)}'
+ax.text(.99, .99, msg,
+        horizontalalignment='right',
+        verticalalignment='top',
+        transform=ax.transAxes)
+
 plt.savefig('Velocity.png')

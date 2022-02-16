@@ -111,79 +111,88 @@ def log_tracker(logger, settings):
                + " with settings:")
     logger.log(TMUtils.echoMap(settings.trackerSettings, 2))
 
-#
-# Open image and configure Model.
-#
-im = open_bioformats(filename)
+def run_TrackMate(filename):
+    '''
+    Run TrackMate on a single stack.
+    '''
+    #
+    # Open image and configure Model.
+    #
+    im = open_bioformats(filename)
 
-model = Model()
-model.setLogger(Logger.IJ_LOGGER)
+    model = Model()
+    model.setLogger(Logger.IJ_LOGGER)
 
-logger = model.getLogger()
-settings = Settings(im)
-settings.addAllAnalyzers()
+    logger = model.getLogger()
+    settings = Settings(im)
+    settings.addAllAnalyzers()
 
-log_startup(logger, settings)
+    log_startup(logger, settings)
+
+    #
+    # Configure detector.
+    #
+    settings.detectorFactory = LogDetectorFactory()
+    settings.detectorSettings = {
+        'TARGET_CHANNEL': 1,
+        'RADIUS': .2,
+        'THRESHOLD': 10.,
+        'DO_MEDIAN_FILTERING': False,
+        'DO_SUBPIXEL_LOCALIZATION': False,
+    }
+    log_detector(logger, settings)
+
+    #
+    # Configure spot filters.
+    #
+    # Args: feature, value, isAbove
+    for k, v in SpotFilters.items():
+        filt = FeatureFilter(k, v, True)
+        settings.addSpotFilter(filt)
+
+    #
+    # Configure tracker.
+    #
+    settings.trackerFactory = KalmanTrackerFactory()
+    settings.trackerSettings = {
+        'LINKING_MAX_DISTANCE': .2,
+        'KALMAN_SEARCH_RADIUS': .1,
+        'MAX_FRAME_GAP': 0,
+    }
+    log_tracker(logger, settings)
+
+    #
+    # Configure track filters.
+    #
+    # Args: feature, value, isAbove
+    for k, v in TrackFilters.items():
+        filt = FeatureFilter(k, v, True)
+        settings.addTrackFilter(filt)
+
+    #
+    # Run TrackMate.
+    #
+    trackmate = TrackMate(model, settings)
+    trackmate.checkInput()
+    trackmate.process()
+
+    #
+    # Save results to XML file.
+    #
+    im_info = im.getOriginalFileInfo()
+    xml_path = im_info.directory
+    xml_filename = im_info.fileName.rsplit('.')[0] + '.xml'
+    outFile = File(xml_path, xml_filename)
+
+    writer = TmXmlWriter(outFile, logger)
+    writer.appendLog(IJ.getLog())
+    writer.appendModel(trackmate.getModel())
+    writer.appendSettings(trackmate.getSettings())
+    writer.writeToFile()
+
+    logger.log('\Clear')
 
 #
-# Configure detector.
+# Main()
 #
-settings.detectorFactory = LogDetectorFactory()
-settings.detectorSettings = {
-    'TARGET_CHANNEL': 1,
-    'RADIUS': .2,
-    'THRESHOLD': 10.,
-    'DO_MEDIAN_FILTERING': False,
-    'DO_SUBPIXEL_LOCALIZATION': False,
-}
-log_detector(logger, settings)
-
-#
-# Configure spot filters.
-#
-# Args: feature, value, isAbove
-for k, v in SpotFilters.items():
-    filt = FeatureFilter(k, v, True)
-    settings.addSpotFilter(filt)
-
-#
-# Configure tracker.
-#
-settings.trackerFactory = KalmanTrackerFactory()
-settings.trackerSettings = {
-    'LINKING_MAX_DISTANCE': .2,
-    'KALMAN_SEARCH_RADIUS': .1,
-    'MAX_FRAME_GAP': 0,
-}
-log_tracker(logger, settings)
-
-#
-# Configure track filters.
-#
-# Args: feature, value, isAbove
-for k, v in TrackFilters.items():
-    filt = FeatureFilter(k, v, True)
-    settings.addTrackFilter(filt)
-
-#
-# Run TrackMate.
-#
-trackmate = TrackMate(model, settings)
-trackmate.checkInput()
-trackmate.process()
-
-#
-# Save results to XML file.
-#
-im_info = im.getOriginalFileInfo()
-xml_path = im_info.directory
-xml_filename = im_info.fileName.rsplit('.')[0] + '.xml'
-outFile = File(xml_path, xml_filename)
-
-writer = TmXmlWriter(outFile, logger)
-writer.appendLog(IJ.getLog())
-writer.appendModel(trackmate.getModel())
-writer.appendSettings(trackmate.getSettings())
-writer.writeToFile()
-
-logger.log('\Clear')
+run_TrackMate(filename)

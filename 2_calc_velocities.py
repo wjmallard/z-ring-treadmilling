@@ -68,6 +68,11 @@ def calc_MSD_vs_Tau(X):
 
     return Taus, MSDs
 
+def trim_leading_zeros(XY):
+    assert np.abs(XY).max() > 0
+    first_nonzero = np.where(XY.sum(axis=1) != 0)[0][0]
+    return XY[first_nonzero - 1:]
+
 def get_sign(a, b):
     if a < b: return 1
     if a == b: return 0
@@ -139,6 +144,7 @@ for track_id in tracks.index:
 
     # Load a trajectory.
     xy = get_rel_traj(spots, track_id)
+    xy = trim_leading_zeros(xy)
     xy = trim_non_monotone_points(xy)
 
     if len(xy) < min_track_length: continue

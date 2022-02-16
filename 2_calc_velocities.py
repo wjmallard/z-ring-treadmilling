@@ -70,7 +70,7 @@ def calc_MSD_vs_Tau(X):
 
 def trim_leading_zeros(XY):
     assert np.abs(XY).max() > 0
-    first_nonzero = np.where(XY.sum(axis=1) != 0)[0][0]
+    first_nonzero = np.where(np.abs(XY).sum(axis=1) != 0)[0][0]
     return XY[first_nonzero - 1:]
 
 def get_sign(a, b):
@@ -212,11 +212,9 @@ results = []
 
 for track_id in tracks.index:
 
-    print(f'Processing track {track_id}')
-
     # Filter on track properties.
     if tracks.loc[track_id].NUMBER_SPOTS < min_track_length: continue
-    if tracks.loc[track_id].TRACK_DISPLACEMENT < min_displacement: continue
+    if tracks.loc[track_id].MAX_DISTANCE_TRAVELED < min_displacement: continue
 
     # Load a trajectory.
     xy = get_rel_traj(spots, track_id)
@@ -224,9 +222,9 @@ for track_id in tracks.index:
     xy = trim_non_monotone_points(xy)
 
     # Filter on trajectory features.
+    if len(xy) < min_track_length: continue
     displacement = np.linalg.norm(xy[-1])
     if displacement < min_displacement: continue
-    if len(xy) < min_track_length: continue
 
     # Calculate MSD vs Tau.
     Taus, MSDs = calc_MSD_vs_Tau(xy)

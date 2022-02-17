@@ -49,4 +49,5 @@ ax.text(.99, .99, msg,
         verticalalignment='top',
         transform=ax.transAxes)
 
-plt.savefig('Velocity.png')
+outfile = xml_file.rsplit('/', 1)[0] + '/Velocity.png'
+plt.savefig(outfile)

@@ -37,10 +37,9 @@ TrackerSettings = {
     'MAX_FRAME_GAP': 0,
 }
 
-SpotQualityThreshold = 1.
+SpotQualityThreshold = 10.
 
 SpotFilters = {
-    'QUALITY': 30,
 }
 
 TrackFilters = {

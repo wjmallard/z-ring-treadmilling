@@ -14,9 +14,6 @@ except:
     print('Specify multiple XML files to aggregate results.')
     sys.exit(1)
 
-#
-# Load track data.
-#
 stats = None
 
 for xml_file in xml_files:
@@ -33,7 +30,7 @@ for xml_file in xml_files:
     else:
         stats = stats.append(df)
 
-plt.hist(stats.velocity, range=(0, 60), bins=30)
+plt.hist(stats.velocity, range=(0, 60), bins=24)
 plt.xlabel('Velocity [nm/s]')
 plt.ylabel('Count')
 
@@ -44,6 +41,8 @@ plt.xlim(0, 60)
 
 ax = plt.gca()
 msg = f'N = {len(stats)}'
+msg += f'\nmean = {np.mean(stats.velocity):.01f} nm/s'
+msg += f'\nmedian = {np.median(stats.velocity):.01f} nm/s'
 ax.text(.99, .99, msg,
         horizontalalignment='right',
         verticalalignment='top',

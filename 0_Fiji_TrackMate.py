@@ -23,6 +23,22 @@ from glob import glob
 
 INPUT_PATTERN = '*/*TIRF*.nd2'
 
+DetectorSettings = {
+    'TARGET_CHANNEL': 1,
+    'RADIUS': .1,
+    'THRESHOLD': 10.,
+    'DO_MEDIAN_FILTERING': False,
+    'DO_SUBPIXEL_LOCALIZATION': False,
+}
+
+TrackerSettings = {
+    'LINKING_MAX_DISTANCE': .2,
+    'KALMAN_SEARCH_RADIUS': .1,
+    'MAX_FRAME_GAP': 0,
+}
+
+SpotQualityThreshold = 1.
+
 SpotFilters = {
     'QUALITY': 30,
 }
@@ -156,19 +172,14 @@ def run_TrackMate(filename):
     # Configure detector.
     #
     settings.detectorFactory = LogDetectorFactory()
-    settings.detectorSettings = {
-        'TARGET_CHANNEL': 1,
-        'RADIUS': .2,
-        'THRESHOLD': 10.,
-        'DO_MEDIAN_FILTERING': False,
-        'DO_SUBPIXEL_LOCALIZATION': False,
-    }
+    settings.detectorSettings = DetectorSettings
     log_detector(logger, settings)
 
     #
     # Configure spot filters.
     #
     # Args: feature, value, isAbove
+    settings.initialSpotFilterValue = SpotQualityThreshold
     for k, v in SpotFilters.items():
         filt = FeatureFilter(k, v, True)
         settings.addSpotFilter(filt)
@@ -177,11 +188,7 @@ def run_TrackMate(filename):
     # Configure tracker.
     #
     settings.trackerFactory = KalmanTrackerFactory()
-    settings.trackerSettings = {
-        'LINKING_MAX_DISTANCE': .2,
-        'KALMAN_SEARCH_RADIUS': .1,
-        'MAX_FRAME_GAP': 0,
-    }
+    settings.trackerSettings = TrackerSettings
     log_tracker(logger, settings)
 
     #

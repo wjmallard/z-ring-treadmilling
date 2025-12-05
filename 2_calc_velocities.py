@@ -13,8 +13,7 @@ try:
 except:
     script = sys.argv[0].split('/')[-1]
     print(f'Usage: {script} TrackMate.xml')
-    #sys.exit(1)
-    xml_file = '/Volumes/Delphium/Arq/Microscopy/2022 - Treadmilling/2022.02.04 bWM99 CH 15uM IPTG TIRF/test - bWM99 CH 15uM IPTG TIRF 002/NoSubpixel/bWM99 CH 15uM IPTG TIRF 002 NoSubpixel.xml'
+    sys.exit(1)
 
 #
 # Load track data.
